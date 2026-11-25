@@ -10,6 +10,14 @@ export interface HeroSlideData {
 
 export const heroSlidesConfig: HeroSlideData[] = [
     {
+        title: "Cien días bajo presión",
+        excerpt: "Auditoría democrática de los primeros 100 días del gobierno de Abelardo de la Espriella",
+        image: "https://api.ilsa.org.co/wp-content/uploads/2026/11/image1.jpg",
+        link: "/noticias/especiales/cien-dias-bajo-presion",
+        badge: "Informe Especial",
+        ctaText: "Ver informe"
+    },
+    {
         title: "Paramilitarismo del siglo XXI",
         excerpt: "Actualidad del orden contrainsurgente en Colombia",
         image: "https://api.ilsa.org.co/wp-content/uploads/2026/10/Paramilitarismo-del-siglo-XXI-Banner-Home.webp",
@@ -27,9 +35,9 @@ export const heroSlidesConfig: HeroSlideData[] = [
     },
 
     {
-        title: "La Fête de l’Humanité 2026",
+        title: "La Fête de l'Humanité 2026",
         excerpt: "Tres días de cultura, debate político y encuentro popular de la mano de APDH Colombie e ILSA.",
-        image: "/images/Fête de l’Humanité/Fête de l’Humanité (1).jpeg",
+        image: "/images/Fête de l'Humanité/Fête de l'Humanité (1).jpeg",
         link: "/noticias/especiales/fete-de-lhumanite",
         badge: "Especial",
         ctaText: "Ver artículo y galería"
