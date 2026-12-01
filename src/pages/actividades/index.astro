@@ -2,21 +2,14 @@
 import Layout from "../../layouts/Layout.astro";
 import { getEvents } from "../../lib/wp";
 import OpinionCard from "../../components/molecules/OpinionCard.astro";
-import Pagination from "../../components/molecules/Pagination.astro";
 import WPLoader from "../../components/molecules/WPLoader.astro";
 
 import GradientText from "../../components/atoms/GradientText.astro";
 import LiquidContainer from "../../components/experimental/LiquidContainer.astro";
 
-// Render at the edge so each requested year is filtered before the response
-// is cached by Cloudflare.
-export const prerender = false;
-
-// Cloudflare Edge Caching (ISR)
-Astro.response.headers.set(
-    "Cache-Control",
-    "public, s-maxage=3600, stale-while-revalidate=86400",
-);
+// Cloudflare Pages needs a generated document for this index. Filtering runs
+// in the browser, so it works without a Worker at runtime.
+export const prerender = true;
 
 const allEvents = await getEvents();
 
@@ -49,7 +42,6 @@ const filteredEvents = allEvents.filter((e) => {
 
 // 3. Pagination Logic
 const postsPerPage = 9;
-const totalPages = Math.ceil(filteredEvents.length / postsPerPage);
 const gridId = "events-grid";
 const cardClass = "event-card";
 ---
@@ -84,7 +76,7 @@ const cardClass = "event-card";
                     <span
                         class="w-2 h-2 rounded-full bg-[var(--ilsa-blue)] animate-pulse"
                     ></span>
-                    Agenda {currentYear}
+                    Agenda <span id="agendaYear">{currentYear}</span>
                 </div>
 
                 <GradientText
@@ -152,27 +144,26 @@ const cardClass = "event-card";
 
             <WPLoader type="card">
                 <div class="container mx-auto px-4 pb-20">
-                    {/* Top Pagination */}
-                    {
-                        totalPages > 1 && (
-                            <Pagination
-                                totalPages={totalPages}
-                                gridId={gridId}
-                                cardClass={cardClass}
-                                postsPerPage={postsPerPage}
-                            />
-                        )
-                    }
+                    <div id="events-pagination-top"></div>
 
                     {
-                        filteredEvents.length > 0 ? (
+                        allEvents.length > 0 ? (
                             <div
                                 id={gridId}
+                                data-posts-per-page={postsPerPage}
                                 class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 justify-items-center"
                             >
-                                {filteredEvents.map((event, index) => (
+                                {allEvents.map((event) => {
+                                    const eventDate = new Date(event.eventDate || "");
+                                    const eventYear = Number.isNaN(eventDate.getTime())
+                                        ? new Date().getFullYear()
+                                        : eventDate.getFullYear();
+                                    const initialIndex = filteredEvents.indexOf(event);
+
+                                    return (
                                     <div
-                                        class={`${cardClass} ${index >= postsPerPage ? "hidden" : "flex"} w-full justify-center`}
+                                        class={`${cardClass} ${eventYear === currentYear && initialIndex < postsPerPage ? "flex" : "hidden"} w-full justify-center`}
+                                        data-event-year={eventYear}
                                     >
                                         <OpinionCard
                                             title={event.title}
@@ -193,10 +184,14 @@ const cardClass = "event-card";
                                             height={400}
                                         />
                                     </div>
-                                ))}
+                                    );
+                                })}
                             </div>
                         ) : (
-                            <div class="text-center py-20 bg-slate-50 rounded-2xl border border-slate-100">
+                            <div
+                                id="no-events-message"
+                                class="text-center py-20 bg-slate-50 rounded-2xl border border-slate-100"
+                            >
                                 <p class="text-xl text-slate-500">
                                     No hay actividades programadas para el año{" "}
                                     {currentYear}.
@@ -205,19 +200,21 @@ const cardClass = "event-card";
                         )
                     }
 
-                    {/* Bottom Pagination */}
                     {
-                        totalPages > 1 && (
-                            <div class="mt-12">
-                                <Pagination
-                                    totalPages={totalPages}
-                                    gridId={gridId}
-                                    cardClass={cardClass}
-                                    postsPerPage={postsPerPage}
-                                />
+                        allEvents.length > 0 && (
+                            <div
+                                id="no-events-message"
+                                class={`text-center py-20 bg-slate-50 rounded-2xl border border-slate-100 ${filteredEvents.length > 0 ? "hidden" : ""}`}
+                            >
+                                <p class="text-xl text-slate-500">
+                                    No hay actividades programadas para el año{" "}
+                                    <span id="emptyYear">{currentYear}</span>.
+                                </p>
                             </div>
                         )
                     }
+
+                    <div id="events-pagination-bottom" class="mt-12"></div>
                 </div>
             </WPLoader>
         </div>
@@ -226,10 +223,95 @@ const cardClass = "event-card";
 
 <script>
     const yearSelect = document.querySelector<HTMLSelectElement>("#yearSelect");
+    const agendaYear = document.querySelector<HTMLElement>("#agendaYear");
+    const emptyYear = document.querySelector<HTMLElement>("#emptyYear");
+    const emptyMessage = document.querySelector<HTMLElement>("#no-events-message");
+    const eventsGrid = document.querySelector<HTMLElement>("#events-grid");
+    const paginationTargets = [
+        document.querySelector<HTMLElement>("#events-pagination-top"),
+        document.querySelector<HTMLElement>("#events-pagination-bottom"),
+    ];
+    const postsPerPage = Number(eventsGrid?.dataset.postsPerPage) || 9;
+
+    function renderEvents(year: string, page = 0) {
+        const cards = Array.from(
+            eventsGrid?.querySelectorAll<HTMLElement>(".event-card") ?? [],
+        );
+        const matchingCards = cards.filter(
+            (card) => card.dataset.eventYear === year,
+        );
+        const totalPages = Math.ceil(matchingCards.length / postsPerPage);
+        const currentPage = Math.min(page, Math.max(totalPages - 1, 0));
+
+        cards.forEach((card) => {
+            card.classList.add("hidden");
+            card.classList.remove("flex");
+        });
+        matchingCards
+            .slice(
+                currentPage * postsPerPage,
+                (currentPage + 1) * postsPerPage,
+            )
+            .forEach((card) => {
+                card.classList.remove("hidden");
+                card.classList.add("flex");
+            });
+
+        emptyMessage?.classList.toggle("hidden", matchingCards.length > 0);
+        paginationTargets.forEach((target) => {
+            if (!target) return;
+            target.replaceChildren();
+            if (totalPages < 2) return;
+
+            const wrapper = document.createElement("div");
+            wrapper.className =
+                "relative z-40 mb-12 flex w-full justify-center px-1";
+            const controls = document.createElement("div");
+            controls.className =
+                "flex w-fit max-w-full flex-wrap justify-center gap-x-2 gap-y-3 rounded-3xl border border-white/60 bg-white/40 p-3 shadow-lg backdrop-blur-md sm:inline-flex sm:flex-nowrap sm:gap-2 sm:rounded-full";
+
+            for (let index = 0; index < totalPages; index += 1) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = String(index + 1);
+                button.className = `relative h-11 w-11 rounded-full text-sm font-black transition-all duration-300 ${index === currentPage ? "bg-gradient-to-br from-[var(--ilsa-blue)] to-[var(--ilsa-mujeres)] text-white shadow-lg scale-110" : "text-slate-500 hover:text-white hover:bg-[var(--ilsa-blue)]"}`;
+                button.addEventListener("click", () => {
+                    renderEvents(year, index);
+                    eventsGrid?.scrollIntoView({ behavior: "smooth", block: "start" });
+                });
+                controls.append(button);
+            }
+
+            wrapper.append(controls);
+            target.append(wrapper);
+        });
+    }
+
+    function selectYear(year: string, updateUrl: boolean) {
+        if (!yearSelect) return;
+        const isAvailable = Array.from(yearSelect.options).some(
+            (option) => option.value === year,
+        );
+        const selectedYear = isAvailable ? year : yearSelect.value;
+        yearSelect.value = selectedYear;
+        if (agendaYear) agendaYear.textContent = selectedYear;
+        if (emptyYear) emptyYear.textContent = selectedYear;
+        renderEvents(selectedYear);
+
+        if (updateUrl) {
+            const url = new URL(window.location.href);
+            url.searchParams.set("year", selectedYear);
+            window.history.pushState({}, "", url);
+        }
+    }
 
     yearSelect?.addEventListener("change", () => {
-        const url = new URL(window.location.href);
-        url.searchParams.set("year", yearSelect.value);
-        window.location.assign(url.toString());
+        selectYear(yearSelect.value, true);
     });
+
+    window.addEventListener("popstate", () => {
+        selectYear(new URL(window.location.href).searchParams.get("year") || "", false);
+    });
+
+    selectYear(new URL(window.location.href).searchParams.get("year") || "", false);
 </script>
