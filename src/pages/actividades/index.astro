@@ -8,6 +8,8 @@ import WPLoader from "../../components/molecules/WPLoader.astro";
 import GradientText from "../../components/atoms/GradientText.astro";
 import LiquidContainer from "../../components/experimental/LiquidContainer.astro";
 
+// Render at the edge so each requested year is filtered before the response
+// is cached by Cloudflare.
 export const prerender = false;
 
 // Cloudflare Edge Caching (ISR)
@@ -34,8 +36,8 @@ const years = [
 const { searchParams } = Astro.url;
 // Default to the most recent year available, or current year if none
 const defaultYear = years.length > 0 ? years[0] : new Date().getFullYear();
-const paramYear = searchParams.get("year");
-const currentYear = paramYear ? parseInt(paramYear) : defaultYear;
+const paramYear = Number(searchParams.get("year"));
+const currentYear = years.includes(paramYear) ? paramYear : defaultYear;
 
 const filteredEvents = allEvents.filter((e) => {
     const date = new Date(e.eventDate || "");
@@ -107,8 +109,8 @@ const cardClass = "event-card";
                 <div class="flex justify-center pt-8">
                     <div class="relative inline-block text-left">
                         <select
+                            id="yearSelect"
                             class="appearance-none bg-white border border-slate-200 text-slate-700 py-3 px-6 pr-10 rounded-full shadow-sm hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer font-bold text-lg transition-all"
-                            onchange="window.location.href = '?year=' + this.value"
                         >
                             {
                                 years.map((year) => (
@@ -221,3 +223,13 @@ const cardClass = "event-card";
         </div>
     </div></Layout
 >
+
+<script>
+    const yearSelect = document.querySelector<HTMLSelectElement>("#yearSelect");
+
+    yearSelect?.addEventListener("change", () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set("year", yearSelect.value);
+        window.location.assign(url.toString());
+    });
+</script>
