@@ -8,10 +8,13 @@ import WPLoader from "../../components/molecules/WPLoader.astro";
 import GradientText from "../../components/atoms/GradientText.astro";
 import LiquidContainer from "../../components/experimental/LiquidContainer.astro";
 
-// Serve dynamic from CDN (ISR); use route param for year; empty/null/alias rebuilds only when needed.
 export const prerender = false;
 
-export const dynamic = "force-dynamic";
+// Cloudflare Edge Caching (ISR)
+Astro.response.headers.set(
+    "Cache-Control",
+    "public, s-maxage=3600, stale-while-revalidate=86400",
+);
 
 const allEvents = await getEvents();
 
