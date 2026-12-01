@@ -8,9 +8,10 @@ import WPLoader from "../../components/molecules/WPLoader.astro";
 import GradientText from "../../components/atoms/GradientText.astro";
 import LiquidContainer from "../../components/experimental/LiquidContainer.astro";
 
-// Serve a prebuilt HTML page from the CDN. This avoids a runtime dependency on
-// WordPress for the activity index in Cloudflare Pages.
-export const prerender = true;
+// Serve dynamic from CDN (ISR); use route param for year; empty/null/alias rebuilds only when needed.
+export const prerender = false;
+
+export const dynamic = "force-dynamic";
 
 const allEvents = await getEvents();
 
